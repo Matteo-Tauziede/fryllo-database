@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fryllo">
+<meta name="theme-color" content="#12141a">
+<title>Fryllo Database</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237b3fe4'/%3E%3Cpath d='M20 16h26v8H29v7h14v8H29v13h-9z' fill='white'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky command bar (game tabs + search) over a grid of note cards; editing, games and GitHub connection in modal sheets. */
+:root {
+  --bg: #f3f4f7; --surface: #ffffff; --surface-2: #e9ebf1; --fg: #171a22; --muted: #5d6475; --line: #d6d9e2;
+  --accent: #3a3f52; --on-g: #ffffff; --danger: #c0262d; --warn: #9a5b00; --ok: #2f8a3e;
+  --c-violet: #7b3fe4; --c-violet-soft: #efe7ff; --c-amber: #c96a00; --c-amber-soft: #fff1de;
+  --c-green: #2f8a3e; --c-green-soft: #e3f4e5; --c-blue: #2563c9; --c-blue-soft: #e2ecfb;
+  --c-red: #c0262d; --c-red-soft: #fde6e6; --c-teal: #0f8a86; --c-teal-soft: #dcf3f2;
+  --c-pink: #c22f7d; --c-pink-soft: #fbe4f0; --c-slate: #4f5a70; --c-slate-soft: #e6e9ef;
+  --font-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #12141a; --surface: #1b1e27; --surface-2: #252935; --fg: #e8eaf0; --muted: #9aa1b3; --line: #2f3442;
+  --accent: #c9cede; --on-g: #12141a; --danger: #ff6b70; --warn: #ffb54d; --ok: #6fd07d;
+  --c-violet: #b28bff; --c-violet-soft: #2a2140; --c-amber: #ffa53d; --c-amber-soft: #33260f;
+  --c-green: #6fd07d; --c-green-soft: #17301b; --c-blue: #7aa8ff; --c-blue-soft: #172640;
+  --c-red: #ff6b70; --c-red-soft: #3a1719; --c-teal: #4fd1cb; --c-teal-soft: #0f2e2d;
+  --c-pink: #ff7ab8; --c-pink-soft: #3a1729; --c-slate: #a9b3c7; --c-slate-soft: #262b36;
+  color-scheme: dark } }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-bottom: env(safe-area-inset-bottom, 0px); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+header.top { padding-block: calc(env(safe-area-inset-top, 0px) + 28px) 8px; }
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.9rem; letter-spacing: .01em; margin: 0; text-wrap: balance; }
+
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 12px; border-bottom: 1px solid var(--line); }
+.bar-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tab { font-family: var(--font-display); font-weight: 600; font-size: .95rem; border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  padding: 7px 14px; border-radius: 6px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.tab .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--g, var(--fg)); }
+.tab .n { font-family: var(--font-mono); font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tab[aria-pressed="true"] { background: var(--g, var(--fg)); border-color: var(--g, var(--fg)); color: var(--on-g); }
+.tab[data-game="all"][aria-pressed="true"] { color: var(--bg); }
+.tab[aria-pressed="true"] .n { color: inherit; opacity: .75; }
+.tab[aria-pressed="true"] .dot { background: currentColor; }
+.search { flex: 1 1 220px; min-width: 0; }
+input, select, textarea { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn { font-family: var(--font-display); font-weight: 600; font-size: .95rem; border-radius: 6px; padding: 8px 16px; cursor: pointer; border: 1px solid var(--fg); background: var(--fg); color: var(--bg); white-space: nowrap; }
+.btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
+.btn.small { padding: 5px 10px; font-size: .85rem; }
+.btn.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn.danger.armed { background: var(--danger); color: var(--on-g); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.linkbtn { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.chip { font-size: .82rem; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 3px 11px; cursor: pointer; }
+.chip[aria-pressed="true"] { color: var(--fg); border-color: var(--fg); background: var(--surface); }
+
+.status { color: var(--muted); font-size: .88rem; padding-block: 12px 0; min-height: 1.5em; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.status .err { color: var(--danger); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; padding-block: 12px 48px; align-items: start; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px 14px 18px; cursor: pointer; position: relative; min-width: 0;
+  text-align: left; color: inherit; font: inherit; width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.card::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--g); }
+.card:hover { border-color: var(--g); }
+.meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .78rem; }
+.gtag { font-family: var(--font-mono); font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: var(--g); }
+.cat { background: var(--gs); color: var(--fg); padding: 1px 8px; border-radius: 4px; }
+.pin { margin-left: auto; color: var(--g); font-size: .9rem; }
+.card h3 { font-family: var(--font-display); font-weight: 600; font-size: 1.12rem; margin: 0; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.excerpt { color: var(--muted); font-size: .9rem; margin: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.thumb { width: 100%; height: 140px; object-fit: cover; border-radius: 5px; border: 1px solid var(--line); background: var(--surface-2); }
+.foot { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.tagx { font-family: var(--font-mono); font-size: .74rem; color: var(--muted); }
+.date { font-family: var(--font-mono); font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.aud { font-family: var(--font-mono); font-size: .74rem; color: var(--g); border: 1px solid var(--g); border-radius: 4px; padding: 0 6px; }
+
+.empty { border: 1px dashed var(--line); border-radius: 8px; padding: 36px 20px; text-align: center; color: var(--muted); grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.empty strong { display: block; color: var(--fg); font-family: var(--font-display); font-size: 1.15rem; }
+.empty p { margin: 0; max-width: 52ch; }
+
+dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); padding: 0; width: min(700px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+dialog::backdrop { background: rgba(10, 12, 18, .55); }
+.sheet { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.sheet h2 { font-family: var(--font-display); margin: 0; font-size: 1.3rem; }
+.sheet p { margin: 0; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .row2 { grid-template-columns: 1fr; } }
+label { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 500; }
+label.inline { flex-direction: row; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: .92rem; color: var(--fg); }
+label.inline input { width: auto; }
+textarea { min-height: 180px; resize: vertical; line-height: 1.5; }
+.hint { font-size: .78rem; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.actions { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.actions .right { display: flex; gap: 8px; margin-left: auto; }
+.imgbox { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.imgbox img { max-height: 120px; border-radius: 5px; border: 1px solid var(--line); }
+.clips { display: flex; flex-direction: column; gap: 8px; }
+.clip { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.clip .nm { font-size: .88rem; flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.clip audio { flex: 1 1 240px; min-width: 0; max-width: 100%; height: 36px; }
+.clip .pending { font-size: .78rem; color: var(--muted); }
+.msg { font-size: .88rem; color: var(--danger); min-height: 1.2em; }
+.msg.warn { color: var(--warn); }
+.msg.ok { color: var(--ok); }
+.progress { font-size: .88rem; color: var(--muted); }
+
+.read { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.read h2 { font-family: var(--font-display); margin: 0; font-size: 1.5rem; line-height: 1.2; overflow-wrap: anywhere; }
+.read .body { max-width: 65ch; overflow-wrap: anywhere; }
+.read .body p { margin: 0 0 .7em; }
+.read .body ul { margin: 0 0 .7em; padding-left: 1.2em; }
+.read .body code { font-family: var(--font-mono); font-size: .88em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.read img.full { width: 100%; border-radius: 6px; border: 1px solid var(--line); min-height: 60px; background: var(--surface-2); }
+
+.gblock { border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; border-left: 4px solid var(--g); }
+.grow { display: grid; grid-template-columns: 1fr 110px; gap: 10px; }
+@media (max-width: 520px) { .grow { grid-template-columns: 1fr; } }
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.sw { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; background: var(--sc); cursor: pointer; padding: 0; }
+.sw[aria-pressed="true"] { border-color: var(--fg); box-shadow: inset 0 0 0 3px var(--surface); }
+.catlist { display: flex; gap: 6px; flex-wrap: wrap; }
+.catpill { display: inline-flex; align-items: center; gap: 4px; background: var(--gs); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: .85rem; }
+.catpill button { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 1rem; line-height: 1; padding: 2px 6px; border-radius: 999px; }
+.catpill button:hover { color: var(--danger); }
+.addcat { display: flex; gap: 6px; }
+.addcat input { flex: 1; min-width: 0; }
+.gfoot { display: flex; justify-content: flex-end; }
+@media (prefers-reduced-motion: no-preference) { .card { transition: border-color .15s; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Fryllo Database</h1>
+      <div class="btns">
+        <button class="btn ghost" id="connBtn" type="button">GitHub</button>
+        <button class="btn ghost" id="gamesBtn" type="button">Games &amp; categories</button>
+        <button class="btn" id="newBtn" type="button">+ New note</button>
+      </div>
+    </div>
+  </header>
+</div>
+
+<div class="bar">
+  <div class="wrap">
+    <div class="bar-row">
+      <div class="tabs" id="tabs"></div>
+      <input class="search" id="q" type="search" placeholder="Search titles, notes, tags…" aria-label="Search notes">
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="status" id="status"></div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<dialog id="readDlg"><div class="read" id="readBox"></div></dialog>
+
+<dialog id="editDlg">
+  <form class="sheet" id="form">
+    <h2 id="formTitle">New note</h2>
+    <div class="row2">
+      <label>Game <select id="fGame"></select></label>
+      <label>Category <select id="fCat"></select></label>
+    </div>
+    <label>Title
+      <input id="fTitle" required maxlength="140" placeholder="e.g. Revelations: easy Pack-a-Punch route">
+    </label>
+    <label>Notes
+      <textarea id="fBody" placeholder="What did you learn? Steps, numbers, locations…"></textarea>
+      <span class="hint">Lines starting with "- " become a list. **bold** and `code` work too.</span>
+    </label>
+    <label>Tags
+      <input id="fTags" placeholder="comma separated, e.g. der-eisendrache, solo, early-game">
+    </label>
+    <div class="imgbox">
+      <label style="flex:1 1 220px">Screenshot (optional)
+        <input id="fImg" type="file" accept="image/*">
+      </label>
+      <img id="imgPrev" alt="" hidden>
+      <button class="btn ghost small" id="imgClear" type="button" hidden>Remove image</button>
+    </div>
+    <div class="clips">
+      <label>Audio clips (optional)
+        <input id="fAudio" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.opus,.flac,.aac,.webm" multiple>
+        <span class="hint">MP3, M4A, WAV, OGG… up to 25 MB each. M4A and MP3 play on every phone.</span>
+      </label>
+      <div class="clips" id="audioList"></div>
+    </div>
+    <label class="inline"><input id="fPin" type="checkbox"> Pin to top</label>
+    <div class="progress" id="formProg"></div>
+    <div class="msg" id="formMsg"></div>
+    <div class="actions">
+      <button class="btn danger" id="delBtn" type="button" hidden>Delete</button>
+      <div class="right">
+        <button class="btn ghost" id="cancelBtn" type="button">Cancel</button>
+        <button class="btn" id="saveBtn" type="submit">Save note</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="gamesDlg">
+  <div class="sheet">
+    <h2>Games &amp; categories</h2>
+    <div class="clips" id="gList"></div>
+    <div><button class="btn ghost" id="addGame" type="button">+ Add a game</button></div>
+    <div class="msg" id="gMsg"></div>
+    <div class="actions">
+      <div class="right">
+        <button class="btn ghost" id="gCancel" type="button">Cancel</button>
+        <button class="btn" id="gSave" type="button">Save changes</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="connDlg">
+  <form class="sheet" id="connForm">
+    <h2>Connect to GitHub</h2>
+    <p class="hint">Your notes are saved in a private GitHub repo. Enter it once on each device (PC, phone). The key stays in this browser only.</p>
+    <div class="row2">
+      <label>GitHub username <input id="cOwner" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="your-username" required></label>
+      <label>Data repo name <input id="cRepo" autocapitalize="off" spellcheck="false" placeholder="fryllo-data" required></label>
+    </div>
+    <label>Access token
+      <input id="cToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" required>
+      <span class="hint">A fine-grained token with “Contents: Read and write” on the data repo only.</span>
+    </label>
+    <div class="msg" id="cMsg"></div>
+    <div class="actions">
+      <button class="btn danger" id="cForget" type="button" hidden>Disconnect this device</button>
+      <div class="right">
+        <button class="btn ghost" id="cCancel" type="button">Cancel</button>
+        <button class="btn" id="cSave" type="submit">Connect</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const COLORS = ["violet", "amber", "green", "blue", "red", "teal", "pink", "slate"];
+const DEFAULT_GAMES = [
+  { id: "bo3", name: "BO3 Zombies", short: "BO3", color: "violet",
+    cats: ["Easter Egg", "Map & Layout", "Wonder Weapon", "Perks & Gobblegums", "Pack-a-Punch", "Strategy", "Boss", "Other"] },
+  { id: "sf", name: "Satisfactory", short: "SATIS", color: "amber",
+    cats: ["Production Chain", "Alternate Recipe", "Logistics", "Power", "Building", "Exploration", "Milestones", "Other"] }
+];
+const MAX_BYTES = 25 * 1024 * 1024;
+const LS_KEY = "fryllo.github";
+const MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", heic: "image/heic",
+  mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac", webm: "audio/webm" };
+
+let conn = null;                       // {owner, repo, token}
+let state = { sha: null, data: { games: DEFAULT_GAMES, notes: [] } };
+let loaded = false, lastLoad = 0, busy = false;
+let view = { game: "all", cat: "all", q: "" };
+let editing = null, pendingImg = undefined, keptAudio = [], newAudio = [];
+let draft = [], armedGame = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtDate = (iso) => { try { return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); } catch { return ""; } };
+const colorOf = (c) => COLORS.includes(c) ? c : "slate";
+const gVars = (g) => `--g:var(--c-${colorOf(g?.color)});--gs:var(--c-${colorOf(g?.color)}-soft)`;
+const games = () => (Array.isArray(state.data.games) && state.data.games.length) ? state.data.games : DEFAULT_GAMES;
+const notes = () => Array.isArray(state.data.notes) ? state.data.notes : [];
+const gameById = (id) => games().find(g => g.id === id) || { id, name: "Unknown game", short: "?", color: "slate", cats: [] };
+const extOf = (name) => (String(name).match(/\.([a-z0-9]+)$/i)?.[1] || "").toLowerCase();
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/* ---------- connection settings (this browser only) ---------- */
+function loadConn() { try { const c = JSON.parse(localStorage.getItem(LS_KEY) || "null"); return c && c.owner && c.repo && c.token ? c : null; } catch { return null; } }
+function saveConn(c) { try { localStorage.setItem(LS_KEY, JSON.stringify(c)); return true; } catch { return false; } }
+function forgetConn() { try { localStorage.removeItem(LS_KEY); } catch {} }
+
+/* ---------- GitHub API ---------- */
+function ghErr(status, extra) { return { code: "http", status, ...extra }; }
+async function gh(path, { method = "GET", body, raw = false } = {}) {
+  const url = `https://api.github.com/repos/${encodeURIComponent(conn.owner)}/${encodeURIComponent(conn.repo)}/contents/` + path.split("/").map(encodeURIComponent).join("/");
+  const headers = { Authorization: `Bearer ${conn.token}`, Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  if (body) headers["Content-Type"] = "application/json";
+  try { return await fetch(url + (method === "GET" ? `?t=${Date.now()}` : ""), { method, headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store" }); }
+  catch { throw { code: "network" }; }
+}
+function utf8ToB64(str) {
+  const bytes = new TextEncoder().encode(str); let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function b64ToUtf8(b64) {
+  const bin = atob(b64.replace(/\s/g, "")); const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function blobToB64(blob) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => rej({ code: "read" }); r.readAsDataURL(blob); });
+}
+
+async function fetchDb() {
+  const r = await gh("db.json");
+  if (r.status === 404) {
+    const repo = await fetch(`https://api.github.com/repos/${encodeURIComponent(conn.owner)}/${encodeURIComponent(conn.repo)}`, { headers: { Authorization: `Bearer ${conn.token}` }, cache: "no-store" }).catch(() => null);
+    if (!repo || !repo.ok) throw ghErr(repo ? repo.status : 0, { where: "repo" });
+    return { sha: null, data: { version: 1, games: DEFAULT_GAMES, notes: [] } };
+  }
+  if (!r.ok) throw ghErr(r.status);
+  const j = await r.json();
+  let text;
+  if (j.encoding === "base64" && j.content) text = b64ToUtf8(j.content);
+  else { const r2 = await gh("db.json", { raw: true }); if (!r2.ok) throw ghErr(r2.status); text = await r2.text(); }
+  const data = JSON.parse(text);
+  return { sha: j.sha, data: { version: 1, games: data.games, notes: data.notes || [] } };
+}
+
+async function refresh(quiet) {
+  if (!conn || busy) return;
+  if (!quiet) setStatus("Loading your notes from GitHub…");
+  try {
+    state = await fetchDb(); loaded = true; lastLoad = Date.now();
+    setStatus(); render();
+  } catch (e) { setStatus(null, explain(e)); }
+}
+
+// Apply a change to the latest db.json and commit it. Retries if another device saved in between.
+async function mutate(change, message) {
+  busy = true;
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const cur = await fetchDb();
+      const next = JSON.parse(JSON.stringify(cur.data));
+      change(next);
+      const body = { message, content: utf8ToB64(JSON.stringify(next, null, 1)) };
+      if (cur.sha) body.sha = cur.sha;
+      const r = await gh("db.json", { method: "PUT", body });
+      if (r.ok) { const j = await r.json(); state = { sha: j.content.sha, data: next }; loaded = true; lastLoad = Date.now(); render(); setStatus(); return; }
+      if (r.status === 409 || r.status === 422) { await new Promise(res => setTimeout(res, 400 + Math.random() * 600)); continue; }
+      throw ghErr(r.status);
+    }
+    throw { code: "conflict" };
+  } finally { busy = false; }
+}
+
+async function putMedia(file) {
+  if (file.size > MAX_BYTES) throw { code: "too_large", name: file.name };
+  const ext = extOf(file.name) || Object.keys(MIME).find(k => MIME[k] === file.type) || "bin";
+  const path = `media/${rid()}.${ext}`;
+  const content = await blobToB64(file);
+  const r = await gh(path, { method: "PUT", body: { message: `Add ${file.name}`, content } });
+  if (!r.ok) throw ghErr(r.status, { name: file.name });
+  return path;
+}
+async function deleteMedia(paths) {
+  for (const p of paths) {
+    try {
+      const r = await gh(p); if (!r.ok) continue;
+      const { sha } = await r.json();
+      await gh(p, { method: "DELETE", body: { message: `Remove ${p}`, sha } });
+      mediaCache.delete(p);
+    } catch {}
+  }
+}
+
+// Private repo files can't be linked directly, so fetch them with the token and show them as local blobs.
+const mediaCache = new Map();
+function mediaUrl(path) {
+  if (!mediaCache.has(path)) {
+    const p = gh(path, { raw: true }).then(async r => {
+      if (!r.ok) throw ghErr(r.status);
+      const buf = await r.arrayBuffer();
+      return URL.createObjectURL(new Blob([buf], { type: MIME[extOf(path)] || "application/octet-stream" }));
+    });
+    p.catch(() => mediaCache.delete(path));
+    mediaCache.set(path, p);
+  }
+  return mediaCache.get(path);
+}
+function hydrate(root) {
+  root.querySelectorAll("[data-media]").forEach(el => {
+    const p = el.dataset.media; el.removeAttribute("data-media");
+    mediaUrl(p).then(u => { el.src = u; }).catch(() => { el.alt = "Couldn't load this file"; });
+  });
+}
+
+function explain(e) {
+  if (e?.code === "network") return "Can't reach GitHub. Check your connection.";
+  if (e?.code === "conflict") return "Another device kept saving at the same time. Try again.";
+  if (e?.code === "too_large") return `“${e.name}” is over 25 MB. Trim it or use a smaller file.`;
+  if (e?.code === "http") {
+    if (e.status === 401) return "GitHub rejected the access token. It may have expired. Open GitHub settings and paste a new one.";
+    if (e.status === 403) return "The token can't write to this repo. Give it “Contents: Read and write” on the data repo.";
+    if (e.status === 404) return "Repo not found. Check the username and repo name, and that the token has access to that repo.";
+    if (e.status === 413) return "That file is too big for GitHub to accept.";
+    return `GitHub answered with error ${e.status}. Try again in a moment.`;
+  }
+  return "Something went wrong. Try again.";
+}
+
+function setStatus(text, error) {
+  const s = $("status");
+  if (error) { s.innerHTML = `<span class="err">${esc(error)}</span> <button class="linkbtn" type="button" id="retry">Retry</button>`; $("retry").onclick = () => refresh(); return; }
+  if (text) { s.textContent = text; return; }
+  if (!conn) { s.textContent = ""; return; }
+  const t = notes().length;
+  s.innerHTML = `${t} note${t === 1 ? "" : "s"} · saved in ${esc(conn.owner)}/${esc(conn.repo)} <button class="linkbtn" type="button" id="reload">Refresh</button>`;
+  $("reload").onclick = () => refresh();
+}
+
+/* ---------- markdown-lite ---------- */
+function md(text) {
+  const lines = esc(text).split(/\r?\n/);
+  let out = "", inList = false, para = [];
+  const inline = (s) => s.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  const flush = () => { if (para.length) { out += "<p>" + inline(para.join("<br>")) + "</p>"; para = []; } };
+  for (const l of lines) {
+    if (/^\s*[-*] /.test(l)) { flush(); if (!inList) { out += "<ul>"; inList = true; } out += "<li>" + inline(l.replace(/^\s*[-*] /, "")) + "</li>"; }
+    else { if (inList) { out += "</ul>"; inList = false; } if (l.trim() === "") flush(); else para.push(l); }
+  }
+  if (inList) out += "</ul>";
+  flush();
+  return out;
+}
+
+/* ---------- main view ---------- */
+function renderTabs() {
+  const count = (id) => notes().filter(n => id === "all" || n.game === id).length;
+  if (view.game !== "all" && !games().some(g => g.id === view.game)) { view.game = "all"; view.cat = "all"; }
+  $("tabs").innerHTML = [`<button class="tab" type="button" data-game="all" aria-pressed="${view.game === "all"}">All<span class="n">${count("all")}</span></button>`]
+    .concat(games().map(g => `<button class="tab" type="button" data-game="${esc(g.id)}" style="${gVars(g)}" aria-pressed="${view.game === g.id}"><span class="dot"></span>${esc(g.name)}<span class="n">${count(g.id)}</span></button>`)).join("");
+  const cats = view.game === "all" ? [] : gameById(view.game).cats;
+  $("chips").hidden = !cats.length;
+  $("chips").innerHTML = cats.length ? [["all", "All categories"], ...cats.map(c => [c, c])].map(([k, l]) =>
+    `<button class="chip" type="button" data-cat="${esc(k)}" aria-pressed="${view.cat === k}">${esc(l)}</button>`).join("") : "";
+}
+
+function filtered() {
+  const q = view.q.trim().toLowerCase();
+  return notes()
+    .filter(n => view.game === "all" || n.game === view.game)
+    .filter(n => view.cat === "all" || n.category === view.cat)
+    .filter(n => !q || [n.title, n.body, (n.tags || []).join(" "), n.category, (n.audio || []).map(a => a.name).join(" ")].join(" ").toLowerCase().includes(q))
+    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.updatedAt).localeCompare(String(a.updatedAt)));
+}
+
+function renderGrid() {
+  if (!conn) {
+    $("grid").innerHTML = `<div class="empty"><strong>Connect your GitHub repo</strong><p>Fryllo Database saves your notes, screenshots and audio in a private GitHub repo, so they sync between your PC and phone.</p><button class="btn" type="button" id="emptyConn">Connect GitHub</button></div>`;
+    $("emptyConn").onclick = openConn; return;
+  }
+  if (!loaded) { $("grid").innerHTML = ""; return; }
+  const list = filtered();
+  if (!notes().length) { $("grid").innerHTML = `<div class="empty"><strong>No notes yet</strong><p>Press “+ New note” after your next session and write down what you figured out.</p></div>`; return; }
+  if (!list.length) { $("grid").innerHTML = `<div class="empty"><strong>Nothing matches</strong><p>Try another search or category.</p></div>`; return; }
+  $("grid").innerHTML = list.map(n => {
+    const g = gameById(n.game), na = (n.audio || []).length;
+    return `<button class="card" type="button" data-id="${esc(n.id)}" style="${gVars(g)}">
+      <div class="meta"><span class="gtag">${esc(g.short || g.name)}</span><span class="cat">${esc(n.category)}</span>${n.pinned ? '<span class="pin" title="Pinned">★</span>' : ""}</div>
+      <h3>${esc(n.title)}</h3>
+      ${n.image ? `<img class="thumb" data-media="${esc(n.image)}" alt="">` : ""}
+      ${n.body ? `<p class="excerpt">${esc(n.body)}</p>` : ""}
+      <div class="tags">${(n.tags || []).map(t => `<span class="tagx">#${esc(t)}</span>`).join("")}</div>
+      <div class="foot"><span class="date">${esc(fmtDate(n.updatedAt))}</span>${na ? `<span class="aud">♪ ${na} audio clip${na === 1 ? "" : "s"}</span>` : ""}</div>
+    </button>`;
+  }).join("");
+  hydrate($("grid"));
+}
+
+function render() { renderTabs(); renderGrid(); }
+
+$("tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if (!b) return; view.game = b.dataset.game; view.cat = "all"; render(); });
+$("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; view.cat = b.dataset.cat; render(); });
+$("q").addEventListener("input", e => { view.q = e.target.value; renderGrid(); });
+$("grid").addEventListener("click", e => { const c = e.target.closest(".card"); if (c) openRead(c.dataset.id); });
+
+function openRead(id) {
+  const n = notes().find(x => x.id === id); if (!n) return;
+  const g = gameById(n.game), box = $("readBox");
+  box.setAttribute("style", gVars(g));
+  box.innerHTML = `
+    <div class="meta"><span class="gtag">${esc(g.name)}</span><span class="cat">${esc(n.category)}</span>${n.pinned ? '<span class="pin">★ Pinned</span>' : ""}</div>
+    <h2>${esc(n.title)}</h2>
+    ${n.image ? `<img class="full" data-media="${esc(n.image)}" alt="">` : ""}
+    <div class="body">${md(n.body || "") || '<p class="hint">No details written.</p>'}</div>
+    ${(n.audio || []).length ? `<div class="clips">${n.audio.map(a => `<div class="clip"><span class="nm">${esc(a.name)}</span><audio controls preload="metadata" data-media="${esc(a.path)}"></audio></div>`).join("")}</div>` : ""}
+    <div class="tags">${(n.tags || []).map(t => `<span class="tagx">#${esc(t)}</span>`).join("")}</div>
+    <span class="date">Updated ${esc(fmtDate(n.updatedAt))}</span>
+    <div class="actions"><div class="right"><button class="btn ghost" type="button" id="rClose">Close</button><button class="btn" type="button" id="rEdit">Edit</button></div></div>`;
+  hydrate(box);
+  $("rClose").onclick = () => $("readDlg").close();
+  $("rEdit").onclick = () => { $("readDlg").close(); openEdit(n); };
+  $("readDlg").showModal();
+}
+$("readDlg").addEventListener("close", () => $("readBox").querySelectorAll("audio").forEach(a => a.pause()));
+
+/* ---------- note editor ---------- */
+function fillGames(selected) {
+  const opts = games().map(g => `<option value="${esc(g.id)}"${g.id === selected ? " selected" : ""}>${esc(g.name)}</option>`);
+  if (selected && !games().some(g => g.id === selected)) opts.push(`<option value="${esc(selected)}" selected>Unknown game</option>`);
+  $("fGame").innerHTML = opts.join("");
+}
+function fillCats(gameId, selected) {
+  const cats = [...gameById(gameId).cats];
+  if (selected && !cats.includes(selected)) cats.push(selected);
+  $("fCat").innerHTML = cats.map(c => `<option${c === selected ? " selected" : ""}>${esc(c)}</option>`).join("");
+}
+$("fGame").addEventListener("change", () => fillCats($("fGame").value));
+
+function showImg(src) { $("imgPrev").hidden = !src; if (src) $("imgPrev").src = src; else $("imgPrev").removeAttribute("src"); $("imgClear").hidden = !src; }
+
+function renderAudioList() {
+  $("audioList").innerHTML = keptAudio.map((a, i) => `<div class="clip"><span class="nm">${esc(a.name)}</span><audio controls preload="metadata" data-media="${esc(a.path)}"></audio><button class="btn ghost small" type="button" data-kept="${i}">Remove</button></div>`)
+    .concat(newAudio.map((f, i) => `<div class="clip"><span class="nm">${esc(f.name)}</span><span class="pending">Uploads when you save</span><button class="btn ghost small" type="button" data-new="${i}">Remove</button></div>`)).join("");
+  hydrate($("audioList"));
+}
+$("audioList").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.kept != null) keptAudio.splice(+b.dataset.kept, 1);
+  if (b.dataset.new != null) newAudio.splice(+b.dataset.new, 1);
+  renderAudioList();
+});
+$("fAudio").addEventListener("change", e => { newAudio.push(...e.target.files); e.target.value = ""; renderAudioList(); });
+
+function openEdit(n) {
+  editing = n || null; pendingImg = undefined;
+  keptAudio = [...(n?.audio || [])]; newAudio = [];
+  $("formTitle").textContent = n ? "Edit note" : "New note";
+  const game = n ? n.game : (view.game !== "all" ? view.game : games()[0].id);
+  fillGames(game);
+  fillCats(game, n ? n.category : (view.cat !== "all" ? view.cat : undefined));
+  $("fTitle").value = n?.title || ""; $("fBody").value = n?.body || "";
+  $("fTags").value = (n?.tags || []).join(", "); $("fPin").checked = !!n?.pinned; $("fImg").value = ""; $("fAudio").value = "";
+  showImg("");
+  if (n?.image) mediaUrl(n.image).then(u => { if (editing === n && pendingImg === undefined) showImg(u); }).catch(() => {});
+  renderAudioList();
+  $("delBtn").hidden = !n; $("delBtn").classList.remove("armed"); $("delBtn").textContent = "Delete";
+  $("formMsg").textContent = ""; $("formProg").textContent = "";
+  $("editDlg").showModal(); $("fTitle").focus();
+}
+
+$("newBtn").addEventListener("click", () => { if (!conn) return openConn(); if (!loaded) return; openEdit(null); });
+$("cancelBtn").addEventListener("click", () => $("editDlg").close());
+$("editDlg").addEventListener("close", () => $("audioList").querySelectorAll("audio").forEach(a => a.pause()));
+$("fImg").addEventListener("change", e => { const f = e.target.files[0]; if (!f) return; pendingImg = f; showImg(URL.createObjectURL(f)); });
+$("imgClear").addEventListener("click", () => { pendingImg = null; $("fImg").value = ""; showImg(""); });
+
+$("delBtn").addEventListener("click", async () => {
+  const b = $("delBtn");
+  if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Click again to delete"; return; }
+  b.disabled = true; $("formProg").textContent = "Deleting…";
+  const gone = editing;
+  try {
+    await mutate(d => { d.notes = d.notes.filter(x => x.id !== gone.id); }, `Delete note: ${gone.title}`);
+    $("editDlg").close();
+    deleteMedia([gone.image, ...(gone.audio || []).map(a => a.path)].filter(Boolean));
+  } catch (e) { $("formMsg").textContent = explain(e); }
+  finally { b.disabled = false; $("formProg").textContent = ""; }
+});
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const title = $("fTitle").value.trim();
+  if (!title) { $("formMsg").textContent = "Give the note a title."; return; }
+  const save = $("saveBtn"); save.disabled = true; save.textContent = "Saving…"; $("formMsg").textContent = "";
+  const prog = (t) => { $("formProg").textContent = t; };
+  const uploaded = [];
+  try {
+    for (const f of [pendingImg, ...newAudio]) if (f instanceof Blob && f.size > MAX_BYTES) throw { code: "too_large", name: f.name };
+    let image = editing?.image || null;
+    if (pendingImg === null) image = null;
+    else if (pendingImg instanceof Blob) { prog("Uploading screenshot…"); image = await putMedia(pendingImg); uploaded.push(image); }
+    const audio = [...keptAudio];
+    for (let i = 0; i < newAudio.length; i++) {
+      prog(`Uploading clip ${i + 1} of ${newAudio.length}…`);
+      const path = await putMedia(newAudio[i]); uploaded.push(path);
+      audio.push({ path, name: newAudio[i].name });
+    }
+    prog("Saving note…");
+    const now = new Date().toISOString();
+    const note = {
+      id: editing?.id || rid(),
+      game: $("fGame").value, category: $("fCat").value, title,
+      body: $("fBody").value.trim(),
+      tags: $("fTags").value.split(",").map(t => t.trim().toLowerCase().replace(/^#/, "")).filter(Boolean).slice(0, 20),
+      pinned: $("fPin").checked, image, audio,
+      createdAt: editing?.createdAt || now, updatedAt: now
+    };
+    await mutate(d => {
+      const i = d.notes.findIndex(x => x.id === note.id);
+      if (i >= 0) d.notes[i] = note; else d.notes.push(note);
+    }, `${editing ? "Update" : "Add"} note: ${title}`);
+    if (editing) {
+      const gone = [];
+      if (editing.image && editing.image !== image) gone.push(editing.image);
+      for (const a of editing.audio || []) if (!audio.some(x => x.path === a.path)) gone.push(a.path);
+      deleteMedia(gone);
+    }
+    prog(""); $("editDlg").close();
+  } catch (err) {
+    deleteMedia(uploaded);
+    prog(""); $("formMsg").textContent = explain(err);
+  } finally { save.disabled = false; save.textContent = "Save note"; }
+});
+
+/* ---------- games & categories ---------- */
+function openGames() {
+  if (!conn) return openConn();
+  if (!loaded) return;
+  draft = games().map(g => ({ ...g, cats: [...g.cats] }));
+  armedGame = null; $("gMsg").textContent = "";
+  renderGames(); $("gamesDlg").showModal();
+}
+function renderGames() {
+  $("gList").innerHTML = draft.map((g, i) => {
+    const used = notes().filter(n => n.game === g.id).length;
+    return `<section class="gblock" data-i="${i}" style="${gVars(g)}">
+      <div class="grow">
+        <label>Game name<input id="gname-${esc(g.id)}" data-f="name" value="${esc(g.name)}" maxlength="40"></label>
+        <label>Short label<input id="gshort-${esc(g.id)}" data-f="short" value="${esc(g.short)}" maxlength="8"></label>
+      </div>
+      <div class="swatches" role="group" aria-label="Colour">${COLORS.map(c => `<button type="button" class="sw" data-color="${c}" style="--sc:var(--c-${c})" aria-label="${c}" aria-pressed="${g.color === c}"></button>`).join("")}</div>
+      <div class="catlist">${g.cats.map((c, j) => `<span class="catpill">${esc(c)}<button type="button" data-rmcat="${j}" aria-label="Remove ${esc(c)}">×</button></span>`).join("") || '<span class="hint">No categories yet. Add at least one.</span>'}</div>
+      <div class="addcat"><input id="gadd-${esc(g.id)}" data-addcat placeholder="New category, e.g. Speedrun route" maxlength="40"><button type="button" class="btn ghost small" data-addbtn>Add</button></div>
+      <div class="gfoot"><button type="button" class="btn danger small${armedGame === g.id ? " armed" : ""}" data-delgame>${armedGame === g.id ? "Click again to remove" : "Remove game"}</button></div>
+      ${used ? `<span class="hint">${used} note${used === 1 ? "" : "s"} use this game.</span>` : ""}
+    </section>`;
+  }).join("");
+}
+function addCat(i) {
+  const g = draft[i], inp = $("gadd-" + g.id), v = inp.value.trim();
+  if (!v) return;
+  if (g.cats.some(c => c.toLowerCase() === v.toLowerCase())) { $("gMsg").textContent = `“${v}” is already a category for ${g.name}.`; return; }
+  g.cats.push(v); $("gMsg").textContent = "";
+  renderGames(); $("gadd-" + g.id).focus();
+}
+$("gList").addEventListener("input", e => { const s = e.target.closest(".gblock"), f = e.target.dataset.f; if (s && f) draft[+s.dataset.i][f] = e.target.value; });
+$("gList").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-addcat]")) { e.preventDefault(); addCat(+e.target.closest(".gblock").dataset.i); } });
+$("gList").addEventListener("click", e => {
+  const s = e.target.closest(".gblock"), b = e.target.closest("button"); if (!s || !b) return;
+  const i = +s.dataset.i, g = draft[i];
+  if (b.dataset.color) { g.color = b.dataset.color; renderGames(); }
+  else if (b.dataset.rmcat != null) {
+    const c = g.cats[+b.dataset.rmcat], used = notes().filter(n => n.game === g.id && n.category === c).length;
+    g.cats.splice(+b.dataset.rmcat, 1);
+    $("gMsg").textContent = used ? `${used} note${used === 1 ? "" : "s"} still say “${c}”. They keep it until you edit them.` : "";
+    renderGames();
+  }
+  else if (b.hasAttribute("data-addbtn")) addCat(i);
+  else if (b.hasAttribute("data-delgame")) {
+    const used = notes().filter(n => n.game === g.id).length;
+    if (used) { $("gMsg").textContent = `${g.name} has ${used} note${used === 1 ? "" : "s"}. Move or delete them before removing the game.`; return; }
+    if (draft.length === 1) { $("gMsg").textContent = "Keep at least one game."; return; }
+    if (armedGame !== g.id) { armedGame = g.id; renderGames(); return; }
+    draft.splice(i, 1); armedGame = null; renderGames();
+  }
+});
+$("addGame").addEventListener("click", () => {
+  const used = new Set(draft.map(g => g.color)), id = "g-" + rid();
+  draft.push({ id, name: "", short: "", color: COLORS.find(c => !used.has(c)) || "slate", cats: ["Tips", "Strategy", "Other"] });
+  renderGames(); $("gname-" + id).focus();
+});
+$("gCancel").addEventListener("click", () => $("gamesDlg").close());
+$("gSave").addEventListener("click", async () => {
+  const clean = draft.map(g => ({ id: g.id, name: g.name.trim(), short: (g.short.trim() || g.name.trim().split(/\s+/)[0] || "").slice(0, 8).toUpperCase(), color: colorOf(g.color), cats: g.cats }));
+  if (clean.some(g => !g.name)) { $("gMsg").textContent = "Every game needs a name."; return; }
+  const noCats = clean.find(g => !g.cats.length);
+  if (noCats) { $("gMsg").textContent = `Add at least one category to ${noCats.name}.`; return; }
+  const b = $("gSave"); b.disabled = true; b.textContent = "Saving…";
+  try { await mutate(d => { d.games = clean; }, "Update games and categories"); $("gamesDlg").close(); }
+  catch (e) { $("gMsg").textContent = explain(e); }
+  finally { b.disabled = false; b.textContent = "Save changes"; }
+});
+$("gamesBtn").addEventListener("click", openGames);
+
+/* ---------- GitHub connection dialog ---------- */
+function openConn() {
+  $("cOwner").value = conn?.owner || ""; $("cRepo").value = conn?.repo || "fryllo-data"; $("cToken").value = conn?.token || "";
+  $("cForget").hidden = !conn; $("cMsg").textContent = ""; $("cMsg").className = "msg";
+  $("connDlg").showModal();
+}
+$("connBtn").addEventListener("click", openConn);
+$("cCancel").addEventListener("click", () => $("connDlg").close());
+$("cForget").addEventListener("click", () => {
+  forgetConn(); conn = null; loaded = false; state = { sha: null, data: { games: DEFAULT_GAMES, notes: [] } };
+  mediaCache.clear(); $("connDlg").close(); setStatus(); render();
+});
+$("connForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const c = { owner: $("cOwner").value.trim(), repo: $("cRepo").value.trim(), token: $("cToken").value.trim() };
+  const m = $("cMsg"), b = $("cSave"); m.className = "msg"; m.textContent = "";
+  b.disabled = true; b.textContent = "Checking…";
+  try {
+    const r = await fetch(`https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}`,
+      { headers: { Authorization: `Bearer ${c.token}`, Accept: "application/vnd.github+json" }, cache: "no-store" }).catch(() => null);
+    if (!r) { m.textContent = "Can't reach GitHub. Check your connection."; return; }
+    if (r.status === 401) { m.textContent = "GitHub rejected that token. Copy it again, it starts with github_pat_."; return; }
+    if (!r.ok) { m.textContent = "Repo not found. Check the username and repo name, and that the token has access to that repo."; return; }
+    const repo = await r.json();
+    if (repo.permissions && repo.permissions.push === false) { m.textContent = "This token can read the repo but not save to it. Give it “Contents: Read and write”."; return; }
+    conn = c; mediaCache.clear();
+    const kept = saveConn(c);
+    $("connDlg").close();
+    if (!kept) setStatus(null, "This browser won't remember the token (private mode?). You'll need to connect again next time.");
+    await refresh();
+    if (!repo.private) setStatus(null, `Warning: ${c.owner}/${c.repo} is public, so anyone can read your notes. Make it private in the repo's Settings.`);
+  } finally { b.disabled = false; b.textContent = "Connect"; }
+});
+
+/* ---------- start ---------- */
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && conn && Date.now() - lastLoad > 30000 && !document.querySelector("dialog[open]")) refresh(true);
+});
+conn = loadConn();
+setStatus(); render();
+if (conn) refresh();
+</script>
+</body>
+</html>
