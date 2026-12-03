@@ -132,6 +132,23 @@ textarea { min-height: 180px; resize: vertical; line-height: 1.5; }
 .read .body code { font-family: var(--font-mono); font-size: .88em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 .read img.full { width: 100%; border-radius: 6px; border: 1px solid var(--line); min-height: 60px; background: var(--surface-2); }
 
+.nlink { font: inherit; font-size: .95em; font-weight: 500; color: var(--fg); background: var(--gs); border: 0; border-bottom: 2px solid var(--g); border-radius: 4px 4px 2px 2px;
+  padding: 0 6px; margin: 1px 0; cursor: pointer; display: inline; overflow-wrap: anywhere; text-align: left; }
+.nlink:hover { background: var(--g); color: var(--on-g); }
+.nlink.missing { --g: var(--muted); background: transparent; border-bottom: 2px dashed var(--line); color: var(--muted); cursor: default; }
+.nlink.missing:hover { background: transparent; color: var(--muted); }
+.backlinks { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; }
+.backlinks .list { display: flex; gap: 6px; flex-wrap: wrap; }
+.backlinks .nlink { display: inline-block; }
+.acwrap { position: relative; }
+.ac { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 3; list-style: none; margin: 0; padding: 4px; background: var(--surface); border: 1px solid var(--fg);
+  border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); text-transform: none; letter-spacing: 0; font-size: .92rem; color: var(--fg); font-weight: 400; }
+.ac li { display: flex; gap: 8px; align-items: baseline; padding: 7px 8px; border-radius: 4px; cursor: pointer; }
+.ac li[aria-selected="true"] { background: var(--surface-2); }
+.ac li .gtag { font-size: .72rem; flex: none; }
+.ac li .t { min-width: 0; overflow-wrap: anywhere; }
+.ac .none { color: var(--muted); cursor: default; }
+
 .gblock { border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; border-left: 4px solid var(--g); }
 .grow { display: grid; grid-template-columns: 1fr 110px; gap: 10px; }
 @media (max-width: 520px) { .grow { grid-template-columns: 1fr; } }
@@ -191,8 +208,11 @@ textarea { min-height: 180px; resize: vertical; line-height: 1.5; }
       <input id="fTitle" required maxlength="140" placeholder="e.g. Revelations: easy Pack-a-Punch route">
     </label>
     <label>Notes
-      <textarea id="fBody" placeholder="What did you learn? Steps, numbers, locations…"></textarea>
-      <span class="hint">Lines starting with "- " become a list. **bold** and `code` work too.</span>
+      <div class="acwrap">
+        <textarea id="fBody" placeholder="What did you learn? Steps, numbers, locations…"></textarea>
+        <ul class="ac" id="ac" role="listbox" aria-label="Notes to link" hidden></ul>
+      </div>
+      <span class="hint">Type [[ to link another note. Lines starting with "- " become a list. **bold** and `code` work too.</span>
     </label>
     <label>Tags
       <input id="fTags" placeholder="comma separated, e.g. der-eisendrache, solo, early-game">
@@ -430,11 +450,49 @@ function setStatus(text, error) {
   $("reload").onclick = () => refresh();
 }
 
+/* ---------- links between notes ----------
+   Saved in db.json as [[id:<note id>]] so a link survives renaming the note it points to.
+   In the editor the same link shows as [[Note title]]. */
+const LINK_RE = /\[\[id:([a-z0-9]+)\]\]/g;
+const noteById = (id) => notes().find(x => x.id === id);
+const linkHtml = (id) => {
+  const t = noteById(id);
+  if (!t) return `<span class="nlink missing" title="That note was deleted">deleted note</span>`;
+  return `<button type="button" class="nlink" data-link="${esc(id)}" style="${gVars(gameById(t.game))}">${esc(t.title)}</button>`;
+};
+// Body with links swapped for plain titles: for card excerpts and search.
+const plainBody = (body) => String(body || "").replace(LINK_RE, (m, id) => noteById(id)?.title || "deleted note");
+let linkMap = new Map();               // lower-case title -> note id, for the note being edited
+function toEditable(body) {
+  linkMap = new Map();
+  return String(body || "").replace(LINK_RE, (m, id) => {
+    const t = noteById(id); if (!t) return "[[deleted note]]";
+    if (/[\[\]\n]/.test(t.title)) return m;
+    linkMap.set(t.title.toLowerCase(), id);
+    return `[[${t.title}]]`;
+  });
+}
+function fromEditable(text) {
+  return text.replace(/\[\[(?!id:)([^\[\]\n]+)\]\]/g, (m, title) => {
+    const key = title.trim().toLowerCase();
+    const id = (linkMap.has(key) && noteById(linkMap.get(key)) ? linkMap.get(key) : null)
+      || notes().find(x => x.title.trim().toLowerCase() === key)?.id;
+    return id ? `[[id:${id}]]` : m;
+  });
+}
+
 /* ---------- markdown-lite ---------- */
 function md(text) {
   const lines = esc(text).split(/\r?\n/);
   let out = "", inList = false, para = [];
-  const inline = (s) => s.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  const inline = (s) => s.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(LINK_RE, (m, id) => linkHtml(id))
+    .replace(/\[\[([^\[\]]+)\]\]/g, (m, t) => {
+      // A [[Title]] typed before that note existed: link it if a note now has that title.
+      const key = t.replace(/&(amp|lt|gt|quot|#39);/g, (e, k) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" }[k])).trim().toLowerCase();
+      const hit = notes().find(x => x.title.trim().toLowerCase() === key);
+      return hit ? linkHtml(hit.id) : `<span class="nlink missing" title="No note has this title yet">${t}</span>`;
+    });
   const flush = () => { if (para.length) { out += "<p>" + inline(para.join("<br>")) + "</p>"; para = []; } };
   for (const l of lines) {
     if (/^\s*[-*] /.test(l)) { flush(); if (!inList) { out += "<ul>"; inList = true; } out += "<li>" + inline(l.replace(/^\s*[-*] /, "")) + "</li>"; }
@@ -462,7 +520,7 @@ function filtered() {
   return notes()
     .filter(n => view.game === "all" || n.game === view.game)
     .filter(n => view.cat === "all" || n.category === view.cat)
-    .filter(n => !q || [n.title, n.body, (n.tags || []).join(" "), n.category, (n.audio || []).map(a => a.name).join(" ")].join(" ").toLowerCase().includes(q))
+    .filter(n => !q || [n.title, plainBody(n.body), (n.tags || []).join(" "), n.category, (n.audio || []).map(a => a.name).join(" ")].join(" ").toLowerCase().includes(q))
     .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.updatedAt).localeCompare(String(a.updatedAt)));
 }
 
@@ -481,7 +539,7 @@ function renderGrid() {
       <div class="meta"><span class="gtag">${esc(g.short || g.name)}</span><span class="cat">${esc(n.category)}</span>${n.pinned ? '<span class="pin" title="Pinned">★</span>' : ""}</div>
       <h3>${esc(n.title)}</h3>
       ${n.image ? `<img class="thumb" data-media="${esc(n.image)}" alt="">` : ""}
-      ${n.body ? `<p class="excerpt">${esc(n.body)}</p>` : ""}
+      ${n.body ? `<p class="excerpt">${esc(plainBody(n.body))}</p>` : ""}
       <div class="tags">${(n.tags || []).map(t => `<span class="tagx">#${esc(t)}</span>`).join("")}</div>
       <div class="foot"><span class="date">${esc(fmtDate(n.updatedAt))}</span>${na ? `<span class="aud">♪ ${na} audio clip${na === 1 ? "" : "s"}</span>` : ""}</div>
     </button>`;
@@ -496,11 +554,17 @@ $("chips").addEventListener("click", e => { const b = e.target.closest(".chip");
 $("q").addEventListener("input", e => { view.q = e.target.value; renderGrid(); });
 $("grid").addEventListener("click", e => { const c = e.target.closest(".card"); if (c) openRead(c.dataset.id); });
 
+let readId = null, readStack = [];      // readStack: notes to go back to after following links
 function openRead(id) {
-  const n = notes().find(x => x.id === id); if (!n) return;
+  const n = noteById(id); if (!n) return;
+  readId = id;
   const g = gameById(n.game), box = $("readBox");
+  const byTitle = `[[${n.title.trim().toLowerCase()}]]`;
+  const back = notes().filter(x => x.id !== n.id && (String(x.body || "").includes(`[[id:${n.id}]]`) || String(x.body || "").toLowerCase().includes(byTitle)))
+    .sort((a, b) => a.title.localeCompare(b.title));
   box.setAttribute("style", gVars(g));
   box.innerHTML = `
+    ${readStack.length ? `<div><button class="btn ghost small" type="button" id="rBack">← ${esc(noteById(readStack.at(-1))?.title || "Back")}</button></div>` : ""}
     <div class="meta"><span class="gtag">${esc(g.name)}</span><span class="cat">${esc(n.category)}</span>${n.pinned ? '<span class="pin">★ Pinned</span>' : ""}</div>
     <h2>${esc(n.title)}</h2>
     ${n.image ? `<img class="full" data-media="${esc(n.image)}" alt="">` : ""}
@@ -508,13 +572,21 @@ function openRead(id) {
     ${(n.audio || []).length ? `<div class="clips">${n.audio.map(a => `<div class="clip"><span class="nm">${esc(a.name)}</span><audio controls preload="metadata" data-media="${esc(a.path)}"></audio></div>`).join("")}</div>` : ""}
     <div class="tags">${(n.tags || []).map(t => `<span class="tagx">#${esc(t)}</span>`).join("")}</div>
     <span class="date">Updated ${esc(fmtDate(n.updatedAt))}</span>
+    ${back.length ? `<div class="backlinks"><span class="hint">Linked from</span><div class="list">${back.map(x => linkHtml(x.id)).join("")}</div></div>` : ""}
     <div class="actions"><div class="right"><button class="btn ghost" type="button" id="rClose">Close</button><button class="btn" type="button" id="rEdit">Edit</button></div></div>`;
   hydrate(box);
   $("rClose").onclick = () => $("readDlg").close();
   $("rEdit").onclick = () => { $("readDlg").close(); openEdit(n); };
-  $("readDlg").showModal();
+  if ($("rBack")) $("rBack").onclick = () => { box.querySelectorAll("audio").forEach(a => a.pause()); openRead(readStack.pop()); };
+  if (!$("readDlg").open) $("readDlg").showModal();
+  $("readDlg").scrollTop = 0;
 }
-$("readDlg").addEventListener("close", () => $("readBox").querySelectorAll("audio").forEach(a => a.pause()));
+$("readBox").addEventListener("click", e => {
+  const l = e.target.closest(".nlink[data-link]"); if (!l || !noteById(l.dataset.link) || l.dataset.link === readId) return;
+  $("readBox").querySelectorAll("audio").forEach(a => a.pause());
+  readStack.push(readId); openRead(l.dataset.link);
+});
+$("readDlg").addEventListener("close", () => { $("readBox").querySelectorAll("audio").forEach(a => a.pause()); readStack = []; readId = null; });
 
 /* ---------- note editor ---------- */
 function fillGames(selected) {
@@ -551,7 +623,7 @@ function openEdit(n) {
   const game = n ? n.game : (view.game !== "all" ? view.game : games()[0].id);
   fillGames(game);
   fillCats(game, n ? n.category : (view.cat !== "all" ? view.cat : undefined));
-  $("fTitle").value = n?.title || ""; $("fBody").value = n?.body || "";
+  $("fTitle").value = n?.title || ""; $("fBody").value = toEditable(n?.body); closeAc();
   $("fTags").value = (n?.tags || []).join(", "); $("fPin").checked = !!n?.pinned; $("fImg").value = ""; $("fAudio").value = "";
   showImg("");
   if (n?.image) mediaUrl(n.image).then(u => { if (editing === n && pendingImg === undefined) showImg(u); }).catch(() => {});
@@ -560,6 +632,49 @@ function openEdit(n) {
   $("formMsg").textContent = ""; $("formProg").textContent = "";
   $("editDlg").showModal(); $("fTitle").focus();
 }
+
+/* Link picker: typing [[ in the notes box lists matching notes. */
+let ac = { items: [], sel: 0, start: -1 };
+function closeAc() { ac = { items: [], sel: 0, start: -1 }; $("ac").hidden = true; $("ac").innerHTML = ""; }
+function updateAc() {
+  const ta = $("fBody"), before = ta.value.slice(0, ta.selectionStart);
+  const m = ta.selectionStart === ta.selectionEnd && before.match(/\[\[([^\[\]\n]{0,60})$/);
+  if (!m || m[1].startsWith("id:")) return closeAc();
+  const q = m[1].trim().toLowerCase();
+  const pool = notes().filter(x => x.id !== editing?.id);
+  const score = (x) => { const t = x.title.toLowerCase(); return t.startsWith(q) ? 0 : t.includes(q) ? 1 : 2; };
+  const items = pool.filter(x => !q || score(x) < 2 || (x.tags || []).some(t => t.includes(q)))
+    .sort((a, b) => score(a) - score(b) || a.title.localeCompare(b.title)).slice(0, 7);
+  ac = { items, sel: Math.min(ac.sel, Math.max(items.length - 1, 0)), start: before.length - m[0].length };
+  $("ac").innerHTML = items.length
+    ? items.map((x, i) => { const g = gameById(x.game); return `<li role="option" data-i="${i}" aria-selected="${i === ac.sel}" style="${gVars(g)}"><span class="gtag">${esc(g.short || g.name)}</span><span class="t">${esc(x.title)}</span></li>`; }).join("")
+    : `<li class="none">${pool.length ? "No note with that title" : "No other notes to link yet"}</li>`;
+  $("ac").hidden = false;
+}
+function pickAc(i) {
+  const x = ac.items[i]; if (!x) return;
+  const ta = $("fBody"), end = ta.selectionStart;
+  const after = ta.value.slice(end).replace(/^[^\[\]\n]*\]\]/, "");
+  const ins = `[[${x.title}]]`;
+  linkMap.set(x.title.toLowerCase(), x.id);
+  ta.value = ta.value.slice(0, ac.start) + ins + after;
+  const pos = ac.start + ins.length;
+  ta.setSelectionRange(pos, pos); ta.focus(); closeAc();
+}
+$("fBody").addEventListener("input", updateAc);
+$("fBody").addEventListener("click", updateAc);
+$("fBody").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("fBody")) closeAc(); }, 150));
+$("fBody").addEventListener("keydown", e => {
+  if ($("ac").hidden) return;
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeAc(); return; }
+  if (!ac.items.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault(); ac.sel = (ac.sel + (e.key === "ArrowDown" ? 1 : -1) + ac.items.length) % ac.items.length;
+    $("ac").querySelectorAll("li").forEach((li, i) => li.setAttribute("aria-selected", i === ac.sel));
+  } else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pickAc(ac.sel); }
+});
+$("ac").addEventListener("pointerdown", e => e.preventDefault());
+$("ac").addEventListener("click", e => { e.preventDefault(); const li = e.target.closest("li[data-i]"); if (li) pickAc(+li.dataset.i); });
 
 $("newBtn").addEventListener("click", () => { if (!conn) return openConn(); if (!loaded) return; openEdit(null); });
 $("cancelBtn").addEventListener("click", () => $("editDlg").close());
@@ -603,7 +718,7 @@ $("form").addEventListener("submit", async (e) => {
     const note = {
       id: editing?.id || rid(),
       game: $("fGame").value, category: $("fCat").value, title,
-      body: $("fBody").value.trim(),
+      body: fromEditable($("fBody").value.trim()),
       tags: $("fTags").value.split(",").map(t => t.trim().toLowerCase().replace(/^#/, "")).filter(Boolean).slice(0, 20),
       pinned: $("fPin").checked, image, audio,
       createdAt: editing?.createdAt || now, updatedAt: now
